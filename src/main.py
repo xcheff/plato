@@ -5,7 +5,7 @@ os.environ.setdefault('MKL_NUM_THREADS', '1')
 
 import time
 import cv2
-from detector import PlateDetector
+from detector import PlateDetector, PlateDetectorRemote
 from OCR import read_plate
 from utils import placa_valida, votar
 from db import buscar_placa
@@ -18,7 +18,14 @@ SHOW = os.getenv('SHOW', '0') == '1'
 PROCESS_INTERVAL = float(os.getenv('PROCESS_INTERVAL', '1.5'))
 
 cap = cv2.VideoCapture(RTSP, cv2.CAP_FFMPEG)
-detector = PlateDetector('models/rtdetr_placas_co.pth', input_size=(320, 240))
+model_type = os.getenv('MODEL_TYPE', 'local')
+if model_type == 'remote':
+    model_url = os.getenv('MODEL_URL')
+    if not model_url:
+        raise RuntimeError('MODEL_TYPE=remote but MODEL_URL is not set')
+    detector = PlateDetectorRemote(model_url)
+else:
+    detector = PlateDetector('models/rtdetr_placas_co.pth', input_size=(320, 240))
 
 last_process = 0.0
 
