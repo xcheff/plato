@@ -1,8 +1,9 @@
-import cv2
 import pytesseract
+from typing import Optional
+from PIL import Image
 
 
-def read_plate(img, max_width=300):
+""" def read_plate(img, max_width=300):
     if img is None or getattr(img, 'size', 0) == 0:
         return ""
 
@@ -22,3 +23,19 @@ def read_plate(img, max_width=300):
         text = ""
 
     return text.strip()
+
+ """
+
+def get_plate(image_path: str) -> Optional[str]:
+    with Image.open(image_path) as image:
+        text = pytesseract.image_to_string(image)
+    plate = text.strip()
+    return plate or None
+
+if __name__ == "__main__":
+    image_path = r"C:\Users\zeixi\Codigos\plate_recognition\test\data\placa1.jpg"
+    plate = get_plate(image_path)
+    if plate:
+        print(f"Detected plate: {plate}")
+    else:
+        print("No plate detected.")
