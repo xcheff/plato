@@ -1,11 +1,15 @@
 import sqlite3
 import os
+import logging
 from typing import Optional, List, Dict, Any
+
+
+logger = logging.getLogger(__name__)
 
 
 def get_db_path() -> str:
     """Get the database path (handles both relative and absolute paths)."""
-    db_path = "vehiculos.db"
+    db_path = r"C:\Users\zeixi\Codigos\plate_recognition\database\vehiculos.db"
     if not os.path.isabs(db_path):
         # Try relative to src directory
         src_dir = os.path.dirname(os.path.abspath(__file__))
@@ -15,109 +19,88 @@ def get_db_path() -> str:
 
 def buscar_placa(placa: str) -> Optional[Dict[str, Any]]:
     """Search for a plate in the database.
-    
-    Args:
-        placa: License plate string to search for
-        
-    Returns:
-        Dictionary with vehicle data if found, None otherwise
+
+    Returns None if the database file or table is not present.
     """
     try:
         db_path = get_db_path()
         if not os.path.exists(db_path):
-            print(f"⚠️  Database not found: {db_path}")
+            logger.warning("Database not found: %s", db_path)
             return None
-            
-        conn = sqlite3.connect(db_path)
-        conn.row_factory = sqlite3.Row  # Return rows as dictionaries
-        cur = conn.cursor()
 
-        cur.execute("SELECT * FROM vehiculos WHERE placa=?", (placa,))
-        res = cur.fetchone()
+        with sqlite3.connect(db_path) as conn:
+            conn.row_factory = sqlite3.Row  # Return rows as dictionaries
+            cur = conn.cursor()
+            cur.execute("SELECT * FROM vehiculos WHERE placa=?", (placa,))
+            res = cur.fetchone()
 
-        conn.close()
-        
         if res:
             return dict(res)
         return None
     except sqlite3.OperationalError as e:
-        print(f"❌ Database error: {e}")
+        logger.error("Database operational error searching for plate %s: %s", placa, e)
         return None
-    except Exception as e:
-        print(f"❌ Error searching plate: {e}")
+    except Exception:
+        logger.exception("Unexpected error searching for plate %s", placa)
         return None
 
 
 def registrar_placa(placa: str, propietario: str, vehiculo: str) -> bool:
     """Register a new plate in the database.
-    
-    Args:
-        placa: License plate
-        propietario: Owner name
-        vehiculo: Vehicle description
-        
-    Returns:
-        True if successful, False otherwise
+
+    Returns False on error (for example if the DB/table doesn't exist).
     """
     try:
         db_path = get_db_path()
-        conn = sqlite3.connect(db_path)
-        cur = conn.cursor()
-
-        cur.execute("INSERT INTO vehiculos (placa, propietario, vehiculo) VALUES (?, ?, ?)",
-                    (placa, propietario, vehiculo))
-        conn.commit()
-        conn.close()
+        with sqlite3.connect(db_path) as conn:
+            cur = conn.cursor()
+            cur.execute(
+                "INSERT INTO vehiculos (placa, propietario, vehiculo) VALUES (?, ?, ?)",
+                (placa, propietario, vehiculo),
+            )
+            conn.commit()
         return True
     except sqlite3.IntegrityError:
-        print(f"⚠️  Plate {placa} already exists")
+        logger.warning("Plate %s already exists", placa)
         return False
-    except Exception as e:
-        print(f"❌ Error registering plate: {e}")
+    except Exception:
+        logger.exception("Error registering plate %s", placa)
         return False
 
 
 def eliminar_placa(placa: str) -> bool:
     """Delete a plate from the database.
-    
-    Args:
-        placa: License plate to delete
-        
-    Returns:
-        True if successful, False otherwise
+
+    Returns False on error or if DB/table is missing.
     """
     try:
         db_path = get_db_path()
-        conn = sqlite3.connect(db_path)
-        cur = conn.cursor()
-
-        cur.execute("DELETE FROM vehiculos WHERE placa=?", (placa,))
-        conn.commit()
-        deleted = cur.rowcount > 0
-        conn.close()
+        with sqlite3.connect(db_path) as conn:
+            cur = conn.cursor()
+            cur.execute("DELETE FROM vehiculos WHERE placa=?", (placa,))
+            conn.commit()
+            deleted = cur.rowcount > 0
         return deleted
-    except Exception as e:
-        print(f"❌ Error deleting plate: {e}")
+    except Exception:
+        logger.exception("Error deleting plate %s", placa)
         return False
 
 
 def listar_placas() -> List[Dict[str, Any]]:
     """List all plates in the database.
-    
+
     Returns:
         List of dictionaries with vehicle data
     """
     try:
         db_path = get_db_path()
-        conn = sqlite3.connect(db_path)
-        conn.row_factory = sqlite3.Row
-        cur = conn.cursor()
+        with sqlite3.connect(db_path) as conn:
+            conn.row_factory = sqlite3.Row
+            cur = conn.cursor()
+            cur.execute("SELECT * FROM vehiculos")
+            res = cur.fetchall()
 
-        cur.execute("SELECT * FROM vehiculos")
-        res = cur.fetchall()
-        
-        conn.close()
         return [dict(row) for row in res]
-    except Exception as e:
-        print(f"❌ Error listing plates: {e}")
+    except Exception:
+        logger.exception("Error listing plates")
         return []

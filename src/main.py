@@ -9,12 +9,14 @@ import cv2
 from pathlib import Path
 from OCR import read_plate
 from utils import placa_valida, votar
-from db import buscar_placa
+import db
 
 # Configuration
 MODE = os.getenv('MODE', 'test')  # 'test' or 'video'
 RTSP = os.getenv('RTSP_URL', 'rtsp://user:pass@192.168.1.100:554/Streaming/Channels/102')
 SHOW = os.getenv('SHOW', '0') == '1'
+# If AUTO_REGISTER=1, unknown plates will be automatically inserted into the DB with placeholder data
+AUTO_REGISTER = os.getenv('AUTO_REGISTER', '0') == '1'
 
 
 def test_mode():
@@ -48,13 +50,49 @@ def test_mode():
                 placa_final = votar(placa)
                 
                 if placa_final:
-                    data = buscar_placa(placa_final)
+                    data = db.buscar_placa(placa_final)
                     if data:
                         print(f"  ✔ AUTORIZADO: {placa_final}")
                     else:
                         print(f"  ❌ NO REGISTRADO: {placa_final}")
+
+                        # If AUTO_REGISTER is enabled we keep the old automatic behavior
+                        if AUTO_REGISTER:
+                            ok = db.registrar_placa(placa_final, propietario="AUTO", vehiculo="AUTO")
+                            print(f"  ➕ Registrada automáticamente: {placa_final}" if ok else "  ❌ Falló registro automático")
+                        else:
+                            # Interactive prompt (only if running in a TTY)
+                            try:
+                                if sys.stdin.isatty():
+                                    yn = input(f"  ¿Registrar placa {placa_final}? [y/N]: ").strip().lower()
+                                else:
+                                    yn = "n"
+                            except Exception:
+                                yn = "n"
+
+                            if yn in ("y", "yes"):
+                                try:
+                                    propietario = input("  Propietario (dejar vacío = 'AUTO'): ").strip() or "AUTO"
+                                    vehiculo = input("  Vehículo (dejar vacío = 'AUTO'): ").strip() or "AUTO"
+                                except Exception:
+                                    propietario, vehiculo = "AUTO", "AUTO"
+
+                                ok = db.registrar_placa(placa_final, propietario=propietario, vehiculo=vehiculo)
+                                print(f"  ➕ Registrada: {placa_final}" if ok else "  ❌ Falló registro")
+                            else:
+                                print(f"  ➖ No registrada")
                 else:
                     print(f"  ⚠️  Voting failed for: {placa}")
+                    # Forward raw OCR result to the database for inspection/lookup
+                    data_raw = db.buscar_placa(placa)
+                    if data_raw:
+                        print(f"  ✔ AUTORIZADO (raw): {placa}")
+                    else:
+                        print(f"  ❌ NO REGISTRADO (raw): {placa}")
+                        # In test mode respect AUTO_REGISTER like we do for finalized plates
+                        if AUTO_REGISTER:
+                            ok = db.registrar_placa(placa, propietario="AUTO", vehiculo="AUTO")
+                            print(f"  ➕ Registrada automáticamente: {placa}" if ok else "  ❌ Falló registro automático")
             else:
                 print(f"  ⚠️  Invalid plate format: {placa}")
         else:
@@ -109,13 +147,20 @@ def video_mode():
                         placa_final = votar(placa)
                         
                         if placa_final:
-                            data = buscar_placa(placa_final)
+                            data = db.buscar_placa(placa_final)
                             if data:
                                 print(f" ✔ AUTORIZADO: {placa_final}")
                             else:
                                 print(f" ❌ NO REGISTRADO: {placa_final}")
+                                # No registrar automáticamente en modo video (registrado deshabilitado por preferencia del usuario)
                         else:
                             print(" (voting failed)")
+                            # Forward raw OCR result to the database for inspection/lookup (no auto-register in video mode)
+                            data_raw = db.buscar_placa(placa)
+                            if data_raw:
+                                print(f" ✔ AUTORIZADO (raw): {placa}")
+                            else:
+                                print(f" ❌ NO REGISTRADO (raw): {placa}")
                     else:
                         print(" (invalid format)")
                 

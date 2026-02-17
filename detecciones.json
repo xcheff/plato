@@ -1,0 +1,18 @@
+{
+  "image_path": "C:\\Users\\zeixi\\Codigos\\plate_recognition\\test\\data\\placa2 - copia.jpg",
+  "detections": [
+    {
+      "class_id": 0,
+      "class_name": "license_plate",
+      "confidence": 0.92,
+      "bbox": {
+        "x_min": 119,
+        "y_min": 157,
+        "x_max": 677,
+        "y_max": 229,
+        "width": 558,
+        "height": 72
+      }
+    }
+  ]
+}
