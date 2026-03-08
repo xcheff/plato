@@ -9,10 +9,10 @@ def placa_valida(p):
         re.match(r'^[A-Z]{3}[0-9]{2}[A-Z]$', p)
     )
 
-def votar(placa):
-    buffer.append(placa)
-    if len(buffer) >= 5:
-        final = Counter(buffer).most_common(1)[0][0]
-        buffer.clear()
-        return final
-    return None
+# def votar(placa):
+#     buffer.append(placa)
+#     if len(buffer) >= 5:
+#         final = Counter(buffer).most_common(1)[0][0]
+#         buffer.clear()
+#         return final
+#     return None

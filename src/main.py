@@ -8,7 +8,7 @@ import time
 import cv2
 from pathlib import Path
 from OCR import read_plate
-from utils import placa_valida, votar
+from utils import placa_valida
 import db
 
 # Configuration
@@ -47,7 +47,7 @@ def test_mode():
             print(f"  Detected text: {placa}")
             
             if placa_valida(placa):
-                placa_final = votar(placa)
+                placa_final = (placa)
                 
                 if placa_final:
                     data = db.buscar_placa(placa_final)

@@ -1,0 +1,63 @@
+-- database: /path/to/database.db
+-- database: /path/to/vehiculos.db
+
+-- database: /path/to/vehiculos.db
+-- SQLite Triggers for License Plate Registration System
+-- Execute this file in SQLite to create triggers after creating tables
+
+-- Trigger 1: Register detection when plate is inserted
+CREATE TRIGGER IF NOT EXISTS trigger_registro_placa_insercion
+AFTER INSERT ON vehiculos
+BEGIN
+    INSERT INTO detecciones (placa, autorizado, fecha_hora)
+    VALUES (NEW.placa, 1, CURRENT_TIMESTAMP);
+END;
+
+-- Trigger 2: Register detection when plate is updated
+CREATE TRIGGER IF NOT EXISTS trigger_registro_placa_actualizacion
+AFTER UPDATE ON vehiculos
+BEGIN
+    INSERT INTO detecciones (placa, autorizado, fecha_hora)
+    VALUES (NEW.placa, 1, CURRENT_TIMESTAMP);
+END;
+
+-- Trigger 3: Register detection when plate is deleted
+CREATE TRIGGER IF NOT EXISTS trigger_registro_placa_eliminacion
+BEFORE DELETE ON vehiculos
+BEGIN
+    INSERT INTO detecciones (placa, autorizado, fecha_hora)
+    VALUES (OLD.placa, 0, CURRENT_TIMESTAMP);
+END;
+
+-- Trigger 4: Validate plate on insert
+CREATE TRIGGER IF NOT EXISTS trigger_validar_placa_insercion
+BEFORE INSERT ON vehiculos
+WHEN NEW.placa IS NULL OR NEW.placa = '' 
+    OR NEW.propietario IS NULL OR NEW.propietario = ''
+    OR NEW.Apartamento IS NULL OR NEW.Apartamento = ''
+BEGIN
+    SELECT RAISE(ABORT, 'La placa, propietario y apartamento no pueden estar vacíos');
+END;
+
+-- Trigger 5: Validate plate on update
+CREATE TRIGGER IF NOT EXISTS trigger_validar_placa_actualizacion
+BEFORE UPDATE ON vehiculos
+WHEN NEW.placa IS NULL OR NEW.placa = '' 
+    OR NEW.propietario IS NULL OR NEW.propietario = ''
+    OR NEW.Apartamento IS NULL OR NEW.Apartamento = ''
+BEGIN
+    SELECT RAISE(ABORT, 'La placa, propietario y apartamento no pueden estar vacíos');
+END;
+
+-- Trigger 6: Prevent plate primary key change
+CREATE TRIGGER IF NOT EXISTS trigger_prevenir_cambio_placa
+BEFORE UPDATE OF placa ON vehiculos
+WHEN NEW.placa != OLD.placa
+BEGIN
+    SELECT RAISE(ABORT, 'No se puede cambiar la placa (clave primaria)');
+END;
+--
+-- 4. Para eliminar un trigger:
+--    DROP TRIGGER IF EXISTS vehiculo;
+--
+-- =====================================================

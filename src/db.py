@@ -17,17 +17,44 @@ def get_db_path() -> str:
     return db_path
 
 
+def ensure_db() -> None:
+    """Ensure the SQLite database file and table exist.
+
+    This function will create the parent directory if necessary and execute
+    a ``CREATE TABLE IF NOT EXISTS`` statement for ``vehiculos``.
+    It is safe to call multiple times and is automatically invoked by every
+    public function in this module.
+    """
+    db_path = get_db_path()
+    parent = os.path.dirname(db_path)
+    if parent and not os.path.exists(parent):
+        os.makedirs(parent, exist_ok=True)
+    try:
+        with sqlite3.connect(db_path) as conn:
+            cur = conn.cursor()
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS vehiculos (
+                    placa TEXT PRIMARY KEY,
+                    propietario TEXT NOT NULL,
+                    vehiculo TEXT NOT NULL
+                )
+                """
+            )
+            conn.commit()
+    except Exception:
+        logger.exception("Failed to initialize database at %s", db_path)
+        raise
+
+
 def buscar_placa(placa: str) -> Optional[Dict[str, Any]]:
     """Search for a plate in the database.
 
     Returns None if the database file or table is not present.
     """
     try:
+        ensure_db()
         db_path = get_db_path()
-        if not os.path.exists(db_path):
-            logger.warning("Database not found: %s", db_path)
-            return None
-
         with sqlite3.connect(db_path) as conn:
             conn.row_factory = sqlite3.Row  # Return rows as dictionaries
             cur = conn.cursor()
@@ -51,6 +78,7 @@ def registrar_placa(placa: str, propietario: str, vehiculo: str) -> bool:
     Returns False on error (for example if the DB/table doesn't exist).
     """
     try:
+        ensure_db()
         db_path = get_db_path()
         with sqlite3.connect(db_path) as conn:
             cur = conn.cursor()
@@ -74,6 +102,7 @@ def eliminar_placa(placa: str) -> bool:
     Returns False on error or if DB/table is missing.
     """
     try:
+        ensure_db()
         db_path = get_db_path()
         with sqlite3.connect(db_path) as conn:
             cur = conn.cursor()
@@ -93,6 +122,7 @@ def listar_placas() -> List[Dict[str, Any]]:
         List of dictionaries with vehicle data
     """
     try:
+        ensure_db()
         db_path = get_db_path()
         with sqlite3.connect(db_path) as conn:
             conn.row_factory = sqlite3.Row
